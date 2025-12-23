@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prediksi Lawan Mcgogo</title>
+<style>
+body { background:#020617; color:#e5e7eb; font-family:Arial,sans-serif; padding:16px; margin:0; }
+h1 { text-align:center; font-size:22px; margin-bottom:24px; }
+button, input { padding:10px 12px; border:none; border-radius:6px; font-size:14px; outline:none; }
+button { background:#2563eb; color:#fff; font-weight:bold; cursor:pointer; transition:background 0.2s; }
+button:hover { background:#1e40af; }
+#inputContainer div { margin-bottom:12px; }
+#inputContainer input { width:100%; box-sizing:border-box; }
+#startBtn, #addPlayerBtn { margin-top:16px; width:100%; }
+.op { background:#1e293b; width:100%; text-align:left; margin-bottom:6px; cursor:pointer; transition:background 0.2s; }
+.op:hover { background:#334155; }
+.box { border:1px solid #1e293b; padding:12px; border-radius:6px; margin-top:12px; }
+#history { font-size:13px; max-height:60px; overflow-y:auto; }
+#prediction { font-weight:bold; color:#22c55e; font-size:15px; margin-top:4px; }
+.ctrl { display:flex; gap:8px; margin-top:12px; }
+.ctrl button { flex:1; }
+.ft { text-align:center; margin-top:18px; color:#38bdf8; font-weight:bold; min-height:20px; }
+.statusBtn { background:#f59e0b; font-size:12px; padding:4px 6px; margin-left:6px; border-radius:4px; cursor:pointer; }
+.statusBtn.dead { background:#ef4444; }
+.playerWrapper { display:flex; justify-content:space-between; margin-bottom:6px; }
+</style>
+</head>
+
+<body>
+
+<h1>Prediksi Lawan Mcgogo</h1>
+
+<!-- MENU AWAL -->
+<div id="menu">
+  <div id="inputContainer"></div>
+  <button id="startBtn">Mulai</button>
+  <button id="addPlayerBtn">Tambah pemain</button>
+</div>
+
+<!-- MODE MAIN -->
+<div id="game" style="display:none">
+  <div class="box"><div id="playerButtons"></div></div>
+  <div class="box">
+    <b>Riwayat:</b>
+    <div id="history">-</div>
+    <b>Prediksi:</b>
+    <div id="prediction">-</div>
+  </div>
+  <div class="ctrl">
+    <button id="undoBtn">Undo</button>
+    <button id="redoBtn">Redo</button>
+    <button id="menuBtn">Menu</button>
+  </div>
+  <div class="ft" id="footer"></div>
+</div>
+
+<script>
+(()=>{
+let players=[], history=[], undoStack=[], redoStack=[], statusMap={};
+const footerText="Tiktok @Ashskie_ (Ashskuy)";
+const inputContainer = document.getElementById("inputContainer");
+const playerButtonsDiv = document.getElementById("playerButtons");
+
+// ===== INPUT DINAMIS =====
+for(let i=0;i<7;i++) addPlayerInput();
+document.getElementById("addPlayerBtn").onclick=addPlayerInput;
+function addPlayerInput(){
+  const div=document.createElement("div");
+  const inp=document.createElement("input");
+  inp.placeholder="Pemain "+(inputContainer.children.length+1);
+  div.appendChild(inp);
+  inputContainer.appendChild(div);
+}
+
+// ===== MULAI =====
+document.getElementById("startBtn").onclick=function(){
+  players=[]; history=[]; undoStack=[]; redoStack=[]; statusMap={};
+  document.querySelectorAll("#inputContainer input").forEach(inp=>{
+    const val=inp.value.trim();
+    if(val){ players.push(val); statusMap[val]="alive"; }
+  });
+  if(players.length===0) return alert("Isi minimal 1 pemain!");
+  document.getElementById("menu").style.display="none";
+  document.getElementById("game").style.display="block";
+  renderPlayers();
+  updatePrediction();
+  startFooterTyping();
+}
+
+// ===== RENDER TOMBOL PEMAIN =====
+function renderPlayers(){
+  playerButtonsDiv.innerHTML="";
+  players.forEach(name=>{
+    const wrapper=document.createElement("div");
+    wrapper.className="playerWrapper";
+
+    const btn=document.createElement("button");
+    btn.className="op";
+    btn.innerText=name;
+    btn.disabled = (statusMap[name]!=="alive");
+    btn.onclick = ()=>selectPlayer(name);
+
+    const statusBtn=document.createElement("button");
+    statusBtn.className="statusBtn "+(statusMap[name]!=="alive"?"dead":"");
+    statusBtn.innerText = (statusMap[name]==="alive")?"Mati":"Hidup";
+    statusBtn.onclick = e=>{
+      e.stopPropagation();
+      statusMap[name]= (statusMap[name]==="alive")?"dead":"alive";
+      statusBtn.innerText = (statusMap[name]==="alive")?"Mati":"Hidup";
+      statusBtn.classList.toggle("dead");
+      renderPlayers(); updatePrediction();
+    }
+
+    wrapper.appendChild(btn);
+    wrapper.appendChild(statusBtn);
+    playerButtonsDiv.appendChild(wrapper);
+  });
+}
+
+// ===== KLIK PEMAIN =====
+function selectPlayer(name){
+  history.push(name);
+  undoStack.push(name);
+  redoStack=[];
+  updatePrediction();
+  renderPlayers();
+}
+
+// ===== PREDIKSI =====
+function updatePrediction(){
+  const alive = players.filter(p=>statusMap[p]==="alive");
+  if(alive.length===0){ document.getElementById("prediction").innerText="-"; return;}
+  const lastIndex={};
+  alive.forEach(p=>lastIndex[p]=history.lastIndexOf(p));
+  const sorted = alive.slice().sort((a,b)=>lastIndex[a]-lastIndex[b]);
+  document.getElementById("history").innerText = history.join(" → ")||"-";
+  document.getElementById("prediction").innerText = sorted[0]||"-";
+}
+
+// ===== UNDO / REDO =====
+document.getElementById("undoBtn").onclick=function(){
+  if(!undoStack.length) return;
+  const x = undoStack.pop();
+  redoStack.push(x);
+  history.splice(history.lastIndexOf(x),1);
+  updatePrediction();
+  renderPlayers();
+}
+document.getElementById("redoBtn").onclick=function(){
+  if(!redoStack.length) return;
+  const x = redoStack.pop();
+  undoStack.push(x);
+  history.push(x);
+  updatePrediction();
+  renderPlayers();
+}
+
+// ===== MENU =====
+document.getElementById("menuBtn").onclick=function(){
+  document.getElementById("game").style.display="none";
+  document.getElementById("menu").style.display="block";
+  history=[]; undoStack=[]; redoStack=[]; statusMap={};
+  renderPlayers(); updatePrediction();
+}
+
+// ===== FOOTER TYPING =====
+function startFooterTyping(){
+  const f = document.getElementById("footer");
+  let i=0; f.innerText="";
+  (function s(){
+    if(i<=footerText.length){ f.innerText=footerText.slice(0,i++); setTimeout(s,120);}
+    else{ setTimeout(()=>{i=0; f.innerText=""; s();},1800);}
+  })();
+}
+
+})();
+</script>
+
+</body>
+</html>
